@@ -1,0 +1,16 @@
+{
+  "name": "ssb-online",
+  "version": "1.0.0",
+  "description": "SSB Online - Virtual Amateur Radio Simulator",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["ssb", "amateur-radio", "voice-chat", "websocket"],
+  "license": "GPL-3.0",
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.7.5"
+  }
+}

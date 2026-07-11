@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SSB Online - Virtual Amateur Radio</title>
+  <meta name="description" content="SSB Online — A virtual amateur radio simulator. Enter your callsign, go on air, and connect with operators around the world." />
+  <meta name="keywords" content="amateur radio, ham radio, SSB, virtual radio, radio simulator, callsign" />
+  <meta name="author" content="SSB Online" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS v3 CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; }
+
+    /* ── Animated radio-wave background ── */
+    .radio-waves {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .radio-waves .wave {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(16, 185, 129, 0.08);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      animation: ripple var(--duration) ease-out infinite;
+      animation-delay: var(--delay);
+    }
+
+    @keyframes ripple {
+      0% {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0;
+      }
+    }
+
+    /* ── Sine-wave SVG animation ── */
+    .sine-wave-container {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 180px;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.25;
+    }
+
+    .sine-wave-container svg {
+      width: 200%;
+      height: 100%;
+      animation: sineScroll 8s linear infinite;
+    }
+
+    @keyframes sineScroll {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── Glassmorphism card ── */
+    .glass-card {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(24px) saturate(1.4);
+      -webkit-backdrop-filter: blur(24px) saturate(1.4);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        0 0 0 1px rgba(16, 185, 129, 0.05),
+        0 8px 40px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    /* ── Logo pulse ── */
+    .logo-pulse {
+      animation: logoPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(16,185,129,0.4)); }
+      50%       { filter: drop-shadow(0 0 20px rgba(16,185,129,0.8)); }
+    }
+
+    /* ── "On Air" indicator blink ── */
+    .on-air-dot {
+      animation: blink 1.4s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.25; }
+    }
+
+    /* ── Button glow hover ── */
+    .btn-glow {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .btn-glow::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      background: linear-gradient(135deg, #10b981, #06b6d4, #10b981);
+      z-index: -1;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      filter: blur(10px);
+    }
+
+    .btn-glow:hover::before {
+      opacity: 1;
+    }
+
+    .btn-glow:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-glow:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    /* ── Input focus ring ── */
+    .callsign-input {
+      transition: all 0.25s ease;
+    }
+
+    .callsign-input:focus {
+      box-shadow:
+        0 0 0 2px rgba(16, 185, 129, 0.5),
+        0 0 20px rgba(16, 185, 129, 0.15);
+    }
+
+    /* ── Noise texture overlay ── */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 256px 256px;
+    }
+
+    /* ── Scanline overlay ── */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.03) 2px,
+        rgba(0, 0, 0, 0.03) 4px
+      );
+    }
+
+    /* ── Frequency ticks decoration ── */
+    .freq-bar {
+      display: flex;
+      gap: 2px;
+      align-items: flex-end;
+      height: 24px;
+    }
+
+    .freq-bar span {
+      width: 3px;
+      border-radius: 1px;
+      background: linear-gradient(to top, #10b981, #06b6d4);
+      animation: eqBar 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes eqBar {
+      0%   { height: 4px; opacity: 0.4; }
+      100% { height: 100%; opacity: 1; }
+    }
+
+    /* ── Fade-in on load ── */
+    .fade-in-up {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.8s ease forwards;
+    }
+
+    @keyframes fadeInUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ── Validation shake ── */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .shake {
+      animation: shake 0.4s ease;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-950 text-white antialiased flex flex-col items-center justify-center relative overflow-hidden">
+
+  <!-- ── Background gradient blobs ── -->
+  <div class="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
+    <div class="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] rounded-full bg-emerald-900/20 blur-[120px]"></div>
+    <div class="absolute bottom-[-15%] right-[-10%] w-[500px] h-[500px] rounded-full bg-cyan-900/20 blur-[100px]"></div>
+    <div class="absolute top-[40%] left-[60%] w-[300px] h-[300px] rounded-full bg-emerald-800/10 blur-[80px]"></div>
+  </div>
+
+  <!-- ── Radio wave ripples ── -->
+  <div class="radio-waves" aria-hidden="true">
+    <div class="wave" style="width:600px;height:600px;--duration:6s;--delay:0s;"></div>
+    <div class="wave" style="width:900px;height:900px;--duration:6s;--delay:1.5s;"></div>
+    <div class="wave" style="width:1200px;height:1200px;--duration:6s;--delay:3s;"></div>
+    <div class="wave" style="width:1500px;height:1500px;--duration:6s;--delay:4.5s;"></div>
+  </div>
+
+  <!-- ── Sine wave bottom decoration ── -->
+  <div class="sine-wave-container" aria-hidden="true">
+    <svg viewBox="0 0 1440 180" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M0,90 C120,30 240,150 360,90 C480,30 600,150 720,90 C840,30 960,150 1080,90 C1200,30 1320,150 1440,90 C1560,30 1680,150 1800,90 C1920,30 2040,150 2160,90 C2280,30 2400,150 2520,90 C2640,30 2760,150 2880,90"
+            stroke="url(#waveGrad)" stroke-width="1.5" />
+      <path d="M0,110 C160,50 320,170 480,110 C640,50 800,170 960,110 C1120,50 1280,170 1440,110 C1600,50 1760,170 1920,110 C2080,50 2240,170 2400,110 C2560,50 2720,170 2880,110"
+            stroke="url(#waveGrad2)" stroke-width="1" opacity="0.5" />
+      <defs>
+        <linearGradient id="waveGrad" x1="0" y1="0" x2="2880" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#10b981" />
+          <stop offset="50%" stop-color="#06b6d4" />
+          <stop offset="100%" stop-color="#10b981" />
+        </linearGradient>
+        <linearGradient id="waveGrad2" x1="0" y1="0" x2="2880" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#06b6d4" />
+          <stop offset="50%" stop-color="#10b981" />
+          <stop offset="100%" stop-color="#06b6d4" />
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <!-- ── Noise + scanlines ── -->
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ── Main Content ── -->
+  <!-- ══════════════════════════════════════════════ -->
+  <main class="relative z-10 w-full max-w-md mx-auto px-4 py-12 flex flex-col items-center gap-8">
+
+    <!-- ── Logo / Brand ── -->
+    <div class="fade-in-up flex flex-col items-center gap-4" style="animation-delay: 0.1s;">
+
+      <!-- Antenna / radio icon -->
+      <div class="logo-pulse relative">
+        <svg class="w-16 h-16 text-emerald-400" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Antenna mast -->
+          <line x1="32" y1="8" x2="32" y2="48" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Antenna cross-arm -->
+          <line x1="22" y1="16" x2="42" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <!-- Radio waves left -->
+          <path d="M18,24 C14,20 14,12 18,8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.6"/>
+          <path d="M14,28 C8,22 8,8 14,2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.35"/>
+          <!-- Radio waves right -->
+          <path d="M46,24 C50,20 50,12 46,8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.6"/>
+          <path d="M50,28 C56,22 56,8 50,2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.35"/>
+          <!-- Radio body -->
+          <rect x="20" y="48" width="24" height="12" rx="3" stroke="currentColor" stroke-width="2" fill="rgba(16,185,129,0.1)"/>
+          <!-- Knobs -->
+          <circle cx="28" cy="54" r="2" fill="currentColor" opacity="0.7"/>
+          <circle cx="36" cy="54" r="2" fill="currentColor" opacity="0.7"/>
+        </svg>
+      </div>
+
+      <div class="text-center">
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight">
+          <span class="bg-gradient-to-r from-emerald-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">SSB</span>
+          <span class="text-slate-200 ml-1">Online</span>
+        </h1>
+        <p class="mt-2 text-sm font-medium tracking-[0.25em] uppercase text-slate-500">
+          Virtual Amateur Radio
+        </p>
+      </div>
+    </div>
+
+    <!-- ── Glass Card ── -->
+    <div class="fade-in-up glass-card w-full rounded-2xl p-8 sm:p-10" style="animation-delay: 0.3s;">
+
+      <!-- Tagline -->
+      <p class="text-center text-slate-300 text-base sm:text-lg font-light leading-relaxed mb-2">
+        Virtual SSB Amateur Radio
+      </p>
+      <p class="text-center text-emerald-400/80 text-sm font-medium tracking-wide mb-8">
+        Tune. Talk. Connect.
+      </p>
+
+      <!-- Frequency display decoration -->
+      <div class="flex items-center justify-center gap-3 mb-8">
+        <div class="freq-bar">
+          <span style="animation-delay:0s;"></span>
+          <span style="animation-delay:0.15s;"></span>
+          <span style="animation-delay:0.3s;"></span>
+          <span style="animation-delay:0.45s;"></span>
+          <span style="animation-delay:0.2s;"></span>
+        </div>
+        <div class="px-4 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/50">
+          <span class="font-mono text-xs text-cyan-400 tracking-widest">7.050 MHz — LSB</span>
+        </div>
+        <div class="freq-bar">
+          <span style="animation-delay:0.1s;"></span>
+          <span style="animation-delay:0.25s;"></span>
+          <span style="animation-delay:0.4s;"></span>
+          <span style="animation-delay:0.05s;"></span>
+          <span style="animation-delay:0.35s;"></span>
+        </div>
+      </div>
+
+      <!-- Form -->
+      <form id="callsignForm" class="space-y-5" novalidate>
+        <div>
+          <label for="callsign" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Your Callsign
+          </label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none">
+              <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728M9.172 14.828a4 4 0 010-5.656m5.656 0a4 4 0 010 5.656M12 12h.01" />
+              </svg>
+            </div>
+            <input
+              type="text"
+              id="callsign"
+              name="callsign"
+              required
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="10"
+              placeholder="Enter Your Callsign (e.g., KD2ABC)"
+              class="callsign-input w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-800/70 border border-slate-700/50 text-white text-base font-mono tracking-widest placeholder:text-slate-600 placeholder:tracking-normal placeholder:font-sans placeholder:text-sm focus:outline-none focus:border-emerald-500/50 transition-all"
+            />
+          </div>
+          <p id="callsignError" class="mt-2 text-xs text-red-400 hidden">
+            Please enter a valid callsign to go on air.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          class="btn-glow w-full flex items-center justify-center gap-2.5 py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-semibold text-base tracking-wide shadow-lg shadow-emerald-900/30 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 focus:ring-offset-2 focus:ring-offset-slate-900 transition-all cursor-pointer"
+        >
+          <!-- On-air dot -->
+          <span class="on-air-dot w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)]"></span>
+          Go On Air
+          <svg class="w-4 h-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </form>
+
+      <!-- Status line -->
+      <div class="mt-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]"></span>
+        <span>Station ready — awaiting operator</span>
+      </div>
+    </div>
+
+    <!-- ── Info badges ── -->
+    <div class="fade-in-up flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500" style="animation-delay: 0.5s;">
+      <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/40 border border-slate-800/60">
+        <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+        No License Required
+      </span>
+      <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/40 border border-slate-800/60">
+        <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
+        Browser-Based
+      </span>
+      <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/40 border border-slate-800/60">
+        <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+        Real Voice Chat
+      </span>
+    </div>
+
+  </main>
+
+  <!-- ── Footer ── -->
+  <footer class="relative z-10 w-full text-center py-6 mt-auto">
+    <p class="text-xs text-slate-600 tracking-wide">
+      SSB Online &copy; 2026 &mdash; GPL License
+    </p>
+  </footer>
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ── Script ── -->
+  <!-- ══════════════════════════════════════════════ -->
+  <script>
+    // Force uppercase as user types
+    const callsignInput = document.getElementById('callsign');
+    const callsignForm  = document.getElementById('callsignForm');
+    const callsignError = document.getElementById('callsignError');
+
+    callsignInput.addEventListener('input', () => {
+      // Hide error on new input
+      callsignError.classList.add('hidden');
+      callsignInput.classList.remove('border-red-500/50');
+    });
+
+    callsignForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      // Sanitize on submit instead of during typing
+      let callsign = callsignInput.value.toUpperCase().replace(/[^A-Z0-9/]/g, '').trim();
+
+      if (!callsign) {
+        // Show error
+        callsignError.classList.remove('hidden');
+        callsignInput.classList.add('border-red-500/50', 'shake');
+        callsignInput.focus();
+
+        // Remove shake after animation
+        setTimeout(() => callsignInput.classList.remove('shake'), 400);
+        return;
+      }
+
+      // Redirect to radio room
+      window.location.href = `/radio.html?callsign=${encodeURIComponent(callsign)}`;
+    });
+
+    // Allow Enter key submission (default form behavior, but explicit)
+    callsignInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        callsignForm.requestSubmit();
+      }
+    });
+  </script>
+</body>
+</html>

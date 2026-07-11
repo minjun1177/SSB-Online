@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SSB Online — Radio</title>
+  <meta name="description" content="SSB Online amateur radio simulator — operate on the virtual HF bands." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"Share Tech Mono"', '"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            panel: {
+              950: '#030712',
+              900: '#0c0f1a',
+              800: '#141828',
+              700: '#1e2338',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Global ── */
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #030712; color: #e5e7eb; overflow-x: hidden; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+    /* ── LED Frequency Display ── */
+    .led-display {
+      font-family: 'Share Tech Mono', monospace;
+      color: #34d399;
+      text-shadow:
+        0 0 8px  rgba(52,211,153,.9),
+        0 0 20px rgba(52,211,153,.6),
+        0 0 40px rgba(52,211,153,.35),
+        0 0 80px rgba(52,211,153,.15);
+      letter-spacing: 0.06em;
+      line-height: 1;
+    }
+    .led-display-dim {
+      font-family: 'Share Tech Mono', monospace;
+      color: rgba(52,211,153,.12);
+      letter-spacing: 0.06em;
+      line-height: 1;
+      user-select: none;
+    }
+
+    /* ── Glassmorphism Panels ── */
+    .glass-panel {
+      background: rgba(20, 24, 40, .65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 16px;
+    }
+    .glass-panel-inner {
+      background: rgba(12, 15, 26, .55);
+      border: 1px solid rgba(255,255,255,.04);
+      border-radius: 12px;
+    }
+
+    /* ── Tuning Slider ── */
+    input[type="range"]#freq-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(255,255,255,.08);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]#freq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #6ee7b7, #059669);
+      border: 2px solid rgba(255,255,255,.2);
+      box-shadow:
+        0 0 10px rgba(52,211,153,.5),
+        0 0 24px rgba(52,211,153,.25),
+        inset 0 1px 2px rgba(255,255,255,.25);
+      cursor: grab;
+      transition: box-shadow .15s;
+    }
+    input[type="range"]#freq-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      box-shadow:
+        0 0 16px rgba(52,211,153,.7),
+        0 0 40px rgba(52,211,153,.35),
+        inset 0 1px 2px rgba(255,255,255,.25);
+    }
+    input[type="range"]#freq-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #6ee7b7, #059669);
+      border: 2px solid rgba(255,255,255,.2);
+      box-shadow:
+        0 0 10px rgba(52,211,153,.5),
+        0 0 24px rgba(52,211,153,.25),
+        inset 0 1px 2px rgba(255,255,255,.25);
+      cursor: grab;
+    }
+
+    /* ── QRM Slider ── */
+    input[type="range"]#qrm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,.06);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]#qrm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #fbbf24, #d97706);
+      border: 2px solid rgba(255,255,255,.15);
+      box-shadow: 0 0 8px rgba(251,191,36,.3);
+      cursor: grab;
+    }
+    input[type="range"]#qrm-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #fbbf24, #d97706);
+      border: 2px solid rgba(255,255,255,.15);
+      box-shadow: 0 0 8px rgba(251,191,36,.3);
+      cursor: grab;
+    }
+
+    /* ── PTT Button ── */
+    .ptt-btn {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 35%, #374151, #1f2937);
+      border: 3px solid rgba(255,255,255,.08);
+      box-shadow:
+        0 4px 20px rgba(0,0,0,.5),
+        inset 0 2px 4px rgba(255,255,255,.05);
+      cursor: pointer;
+      transition: all .12s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .ptt-btn:hover {
+      border-color: rgba(239,68,68,.25);
+      box-shadow:
+        0 4px 20px rgba(0,0,0,.5),
+        0 0 20px rgba(239,68,68,.15),
+        inset 0 2px 4px rgba(255,255,255,.05);
+    }
+    .ptt-btn.active {
+      background: radial-gradient(circle at 40% 35%, #ef4444, #991b1b);
+      border-color: rgba(239,68,68,.5);
+      box-shadow:
+        0 0 20px rgba(239,68,68,.5),
+        0 0 50px rgba(239,68,68,.25),
+        0 0 80px rgba(239,68,68,.1),
+        inset 0 2px 4px rgba(255,255,255,.1);
+    }
+    .ptt-btn.active .ptt-label { color: #fff; text-shadow: 0 0 10px rgba(255,255,255,.5); }
+
+    /* ── S-Meter ── */
+    .s-meter-track {
+      height: 18px;
+      border-radius: 3px;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,.06);
+      overflow: hidden;
+      position: relative;
+    }
+    .s-meter-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #22c55e 0%, #22c55e 45%, #eab308 65%, #ef4444 90%, #dc2626 100%);
+      transition: width .2s ease;
+      box-shadow: 0 0 8px rgba(34,197,94,.3);
+    }
+    .s-meter-ticks {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      padding: 0 2px;
+      pointer-events: none;
+    }
+    .s-meter-ticks span {
+      width: 1px;
+      background: rgba(255,255,255,.12);
+    }
+
+    /* ── Chat message styles ── */
+    .chat-msg { padding: 6px 10px; border-radius: 6px; font-size: 0.82rem; line-height: 1.45; }
+    .chat-msg:hover { background: rgba(255,255,255,.03); }
+    .chat-msg .timestamp { color: #6b7280; font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; }
+    .chat-msg .callsign { font-weight: 700; color: #34d399; }
+    .chat-msg.system { color: #fbbf24; font-style: italic; }
+    .chat-msg.system .callsign { color: #f59e0b; }
+
+    /* ── Status dot pulse ── */
+    @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+    .status-dot-connected { animation: pulse-dot 2.5s ease-in-out infinite; }
+
+    /* ── Freq digit transition ── */
+    .freq-digit { transition: opacity .08s; }
+
+    /* ── Connection badge ── */
+    .conn-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 9999px;
+      font-size: 0.75rem; font-weight: 500;
+      background: rgba(34,197,94,.08);
+      border: 1px solid rgba(34,197,94,.2);
+      color: #86efac;
+    }
+    .conn-badge.disconnected {
+      background: rgba(239,68,68,.08);
+      border-color: rgba(239,68,68,.2);
+      color: #fca5a5;
+    }
+
+    /* ── Users on freq badges ── */
+    .user-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 6px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem;
+      background: rgba(52,211,153,.08);
+      border: 1px solid rgba(52,211,153,.15);
+      color: #6ee7b7;
+    }
+
+    /* ── Focus styles ── */
+    input:focus, button:focus-visible { outline: 2px solid rgba(52,211,153,.4); outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#030712] text-gray-200 antialiased">
+
+  <!-- ╔══════════════════════════════════════════════════════════════╗ -->
+  <!-- ║                        TOP BAR                              ║ -->
+  <!-- ╚══════════════════════════════════════════════════════════════╝ -->
+  <header class="sticky top-0 z-50 border-b border-white/5 bg-[#030712]/80 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <!-- Logo + Callsign -->
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2 text-lg font-extrabold tracking-tight text-white hover:text-emerald-400 transition-colors">
+          <svg class="h-7 w-7 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 010-5.304m5.304 0a3.75 3.75 0 010 5.304m-7.425 2.121a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.788m13.788 0c3.808 3.808 3.808 9.98 0 13.788M12 12h.008v.008H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+          </svg>
+          SSB Online
+        </a>
+        <span class="hidden sm:inline-block h-5 w-px bg-white/10"></span>
+        <span id="callsign-display" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1 font-mono text-sm font-bold tracking-wider text-emerald-400 border border-emerald-500/20">
+          <!-- Callsign injected by JS -->
+        </span>
+      </div>
+      <!-- Connection Status -->
+      <div id="connection-status" class="conn-badge">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="status-dot-connected absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+        </span>
+        Connected
+      </div>
+    </div>
+  </header>
+
+  <!-- ╔══════════════════════════════════════════════════════════════╗ -->
+  <!-- ║                        MAIN AREA                            ║ -->
+  <!-- ╚══════════════════════════════════════════════════════════════╝ -->
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
+
+      <!-- ════════════════════════════════════════════════════════ -->
+      <!--                LEFT COLUMN — Radio Panel                -->
+      <!-- ════════════════════════════════════════════════════════ -->
+      <div class="lg:col-span-3 space-y-5">
+
+        <!-- 1 ── Frequency Display ────────────────────────────── -->
+        <section class="glass-panel p-5 sm:p-7">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-semibold uppercase tracking-widest text-gray-500">VFO A &mdash; 40m Band</h2>
+            <span class="text-[0.65rem] uppercase tracking-widest text-gray-600 font-medium">LSB</span>
+          </div>
+          <div class="glass-panel-inner px-5 py-6 sm:px-8 sm:py-8 relative overflow-hidden">
+            <!-- Subtle grid background -->
+            <div class="absolute inset-0 opacity-[0.03]" style="background-image: repeating-linear-gradient(0deg,transparent,transparent 19px,rgba(255,255,255,.5) 19px,rgba(255,255,255,.5) 20px), repeating-linear-gradient(90deg,transparent,transparent 19px,rgba(255,255,255,.5) 19px,rgba(255,255,255,.5) 20px);"></div>
+            <div class="relative text-center">
+              <!-- Dim "ghost" digits behind for LCD effect -->
+              <div class="led-display-dim text-5xl sm:text-7xl select-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                8.888.888
+              </div>
+              <div id="freq-display" class="led-display text-5xl sm:text-7xl relative">
+                7.100
+              </div>
+              <div class="mt-2 text-sm sm:text-base font-mono text-emerald-500/60 tracking-wider">MHz</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2 ── Frequency Dial / Slider ──────────────────────── -->
+        <section class="glass-panel p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xs font-semibold uppercase tracking-widest text-gray-500">Tuning</h2>
+            <div class="flex items-center gap-2">
+              <label for="freq-input" class="text-xs text-gray-500">Direct:</label>
+              <input
+                type="number"
+                id="freq-input"
+                min="7.000"
+                max="7.200"
+                step="0.001"
+                value="7.100"
+                class="w-24 rounded-lg border border-white/10 bg-gray-900/80 px-3 py-1.5 font-mono text-sm text-emerald-400 text-center focus:border-emerald-500/40 transition"
+              />
+            </div>
+          </div>
+          <!-- Tick marks -->
+          <div class="flex justify-between px-1 mb-1.5">
+            <span class="text-[0.6rem] font-mono text-gray-600">7.000</span>
+            <span class="text-[0.6rem] font-mono text-gray-600">7.050</span>
+            <span class="text-[0.6rem] font-mono text-gray-600">7.100</span>
+            <span class="text-[0.6rem] font-mono text-gray-600">7.150</span>
+            <span class="text-[0.6rem] font-mono text-gray-600">7.200</span>
+          </div>
+          <input
+            type="range"
+            id="freq-slider"
+            min="7.000"
+            max="7.200"
+            step="0.001"
+            value="7.100"
+          />
+        </section>
+
+        <!-- 3 ── PTT + Signal Meter Row ───────────────────────── -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <!-- PTT Button -->
+          <section class="glass-panel p-5 flex flex-col items-center justify-center">
+            <button
+              id="ptt-btn"
+              class="ptt-btn flex items-center justify-center mb-3"
+              data-transmitting="false"
+              aria-label="Push to Talk"
+            >
+              <span class="ptt-label text-2xl font-extrabold text-gray-400 tracking-wider">PTT</span>
+            </button>
+            <p class="text-[0.7rem] text-gray-500 text-center leading-relaxed">
+              Hold <kbd class="rounded bg-gray-800 px-1.5 py-0.5 text-[0.65rem] font-mono text-gray-400 border border-white/10">SPACE</kbd> or Click to Transmit
+            </p>
+          </section>
+
+          <!-- Signal Meter -->
+          <section class="glass-panel p-5">
+            <h2 class="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-4">Signal Strength</h2>
+            <div class="space-y-2">
+              <!-- S-Meter bar -->
+              <div class="s-meter-track" id="s-meter">
+                <div class="s-meter-fill" id="s-meter-fill" style="width: 35%"></div>
+                <div class="s-meter-ticks">
+                  <span></span><span></span><span></span><span></span><span></span>
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <!-- Labels -->
+              <div class="flex justify-between px-0.5">
+                <span class="text-[0.6rem] font-mono text-gray-600">S1</span>
+                <span class="text-[0.6rem] font-mono text-gray-600">S3</span>
+                <span class="text-[0.6rem] font-mono text-gray-600">S5</span>
+                <span class="text-[0.6rem] font-mono text-gray-600">S7</span>
+                <span class="text-[0.6rem] font-mono text-gray-600">S9</span>
+                <span class="text-[0.6rem] font-mono text-gray-600">S9+</span>
+              </div>
+              <!-- Current reading -->
+              <div class="text-center pt-1">
+                <span id="s-meter-reading" class="font-mono text-xl font-bold text-emerald-400">S5</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 4 ── QRM Control + Users on Freq Row ─────────────── -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <!-- QRM Control -->
+          <section class="glass-panel p-5">
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-xs font-semibold uppercase tracking-widest text-gray-500">QRM Level</h2>
+              <span id="qrm-value" class="font-mono text-sm text-amber-400">25%</span>
+            </div>
+            <p class="text-[0.65rem] text-gray-600 mb-4">Atmospheric noise simulation</p>
+            <input
+              type="range"
+              id="qrm-slider"
+              min="0"
+              max="100"
+              step="1"
+              value="25"
+            />
+          </section>
+
+          <!-- Users on Frequency -->
+          <section class="glass-panel p-5">
+            <h2 class="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-3">Users on Frequency</h2>
+            <div id="users-on-freq" class="flex flex-wrap gap-2 min-h-[40px]">
+              <!-- Placeholder — populated by JS -->
+              <span class="text-xs text-gray-600 italic">Scanning…</span>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════════════ -->
+      <!--                RIGHT COLUMN — Chat Panel                -->
+      <!-- ════════════════════════════════════════════════════════ -->
+      <div class="lg:col-span-2 flex flex-col glass-panel overflow-hidden" style="min-height: 600px; max-height: calc(100vh - 100px);">
+        <!-- Chat Header -->
+        <div class="flex items-center justify-between border-b border-white/5 px-5 py-3.5 shrink-0">
+          <h2 class="text-sm font-semibold text-gray-300 flex items-center gap-2">
+            <svg class="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+            </svg>
+            Chat — <span id="chat-freq-label" class="text-emerald-400 font-mono ml-1">7.100 MHz</span>
+          </h2>
+          <span class="text-[0.65rem] text-gray-600 uppercase tracking-wider">40m Band</span>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-1 scroll-smooth" style="background: rgba(3,7,18,.5);">
+          <!-- System welcome message -->
+          <div class="chat-msg system">
+            <span class="timestamp">00:00</span>
+            <span class="callsign"> SYSTEM: </span>
+            Welcome to SSB Online. You are now on 7.100 MHz. 73!
+          </div>
+        </div>
+
+        <!-- Chat Input -->
+        <div class="border-t border-white/5 px-4 py-3 shrink-0">
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="chat-input"
+              placeholder="Type a message…"
+              autocomplete="off"
+              class="flex-1 rounded-lg border border-white/10 bg-gray-900/80 px-4 py-2.5 text-sm text-gray-200 placeholder-gray-600 focus:border-emerald-500/30 transition"
+            />
+            <button
+              id="chat-send"
+              class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 active:bg-emerald-700 transition-colors flex items-center gap-1.5 shrink-0"
+            >
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
+              </svg>
+              Send
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Callsign validation only — all interactivity handled by external JS modules -->
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (!params.get('callsign')) { window.location.href = '/'; }
+    })();
+  </script>
+
+  <!-- ── External scripts (loaded by backend) ── -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/audio.js"></script>
+  <script src="/js/socket.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
